@@ -85,6 +85,25 @@
                 <span class="text-emerald-700/90 dark:text-emerald-400/90">Utilize os filtros combinados, clique em um campus no mapa ou nas linhas da tabela para detalhar os registros.</span></p>
         </div>
 
+        <section class="glass-static rounded-xl border border-slate-200/70 bg-white/80 p-5 shadow-sm dark:border-slate-700/50 dark:bg-slate-900/60">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+                <div>
+                    <h2 class="text-base font-semibold text-slate-700 dark:text-slate-200">Atualização e qualidade dos dados</h2>
+                    <p id="ultima-atualizacao-dados" class="mt-1 text-sm text-slate-600 dark:text-slate-300">Carregando data da importação...</p>
+                    <p id="total-registros-dados" class="mt-1 text-xs text-slate-500 dark:text-slate-400"></p>
+                </div>
+                <details class="max-w-2xl text-sm text-slate-600 dark:text-slate-300">
+                    <summary class="cursor-pointer font-medium text-emerald-800 hover:text-emerald-700 dark:text-emerald-300 dark:hover:text-emerald-200">
+                        Ver contagem de campos sem preenchimento
+                    </summary>
+                    <p class="my-3 text-xs text-slate-500 dark:text-slate-400">
+                        Contagem informativa: inclui valores nulos, vazios, “-” e ano 0. Não indica, por si só, que o registro esteja incorreto.
+                    </p>
+                    <ul id="qualidade-campos" class="grid grid-cols-1 gap-2 sm:grid-cols-2"></ul>
+                </details>
+            </div>
+        </section>
+
         <!-- Seção de Gráficos e Indicadores -->
         <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
             
@@ -318,10 +337,16 @@
 
         <!-- Seção de Tabela -->
         <div class="glass-static bg-white/80 dark:bg-slate-900/60 backdrop-blur-md border border-slate-200/70 dark:border-slate-700/50 rounded-xl shadow-lg shadow-slate-900/5 dark:shadow-black/20 p-6">
-            <div class="flex justify-between items-center mb-4">
+            <div class="flex flex-wrap justify-between items-center gap-3 mb-4">
                 <h2 class="text-lg font-semibold text-slate-700 dark:text-slate-200">Relação de Projetos Cadastrados</h2>
-                <span id="contador-exibicao" class="text-xs text-slate-400 font-medium">Exibindo registros</span>
+                <div class="flex flex-wrap items-center gap-3">
+                    <button id="btn-exportar-projetos" type="button" onclick="exportarProjetosFiltrados()" disabled class="rounded-md bg-emerald-700 px-3 py-2 text-sm font-medium text-white transition hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-40">
+                        Exportar CSV
+                    </button>
+                    <span id="contador-exibicao" class="text-xs text-slate-400 font-medium">Exibindo registros</span>
+                </div>
             </div>
+            <p id="exportacao-status" class="mb-3 text-xs text-slate-500 dark:text-slate-400" role="status" aria-live="polite"></p>
             
             <div class="overflow-x-auto">
                 <table class="w-full text-left border-collapse">

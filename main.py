@@ -1,13 +1,15 @@
 from fastapi import FastAPI, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import func, event
+from sqlalchemy import func, event, or_
 from typing import List, Literal, Optional
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 import models
 from database import engine, get_db
 import unicodedata
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
+import csv
+import io
 
 # Função Python para remover acentos e converter para minúsculas
 def normalizar_texto(texto: str) -> str:
@@ -70,23 +72,17 @@ def pagina_inicial():
     }
 
 # 5. Rota para LISTAR todos os projetos salvos no banco de dados (GET) com os novos filtros
-@app.get("/api/projetos")
-def listar_projetos(
-    titulo: Optional[str] = Query(None),
-    campus: Optional[str] = Query(None),
-    situacao: Optional[str] = Query(None),         # Nome enviado pelo frontend
-    situacao_atual: Optional[str] = Query(None),   # Compatibilidade com chamadas diretas
-    edital: Optional[str] = Query(None),
-    ano: Optional[str] = Query(None),              # Aceita string para tratar ano de forma flexível
-    area: Optional[str] = Query(None),
-    grupo_pesquisa: Optional[str] = Query(None),
-    coordenador: Optional[str] = Query(None),
-    pagina: int = Query(1, ge=1),
-    por_pagina: int = Query(100, ge=1, le=100),
-    ordenar_por: str = Query("id"),
-    direcao: Literal["asc", "desc"] = Query("asc"),
-    limite: Optional[int] = Query(None, ge=1, le=100),  # Compatibilidade com chamadas anteriores
-    db: Session = Depends(get_db)
+def construir_query_projetos(
+    db: Session,
+    titulo: Optional[str] = None,
+    campus: Optional[str] = None,
+    situacao: Optional[str] = None,
+    situacao_atual: Optional[str] = None,
+    edital: Optional[str] = None,
+    ano: Optional[str] = None,
+    area: Optional[str] = None,
+    grupo_pesquisa: Optional[str] = None,
+    coordenador: Optional[str] = None,
 ):
     query = db.query(models.ProjetoModel)
 
@@ -156,8 +152,10 @@ def listar_projetos(
      termo = f"%{normalizar_texto(coordenador)}%"
      query = query.filter(func.normalizar(models.ProjetoModel.coordenador).like(termo))
 
-    total_registros = query.count()
-    tamanho_pagina = limite if limite is not None else por_pagina
+    return query
+
+
+def ordenar_query_projetos(query, ordenar_por: str, direcao: Literal["asc", "desc"]):
     colunas_ordenacao = {
         "id": models.ProjetoModel.id,
         "titulo": models.ProjetoModel.titulo,
@@ -173,7 +171,34 @@ def listar_projetos(
     query = query.order_by(ordenacao)
     if ordenar_por != "id":
         query = query.order_by(models.ProjetoModel.id.asc())
+    return query
 
+
+@app.get("/api/projetos")
+def listar_projetos(
+    titulo: Optional[str] = Query(None),
+    campus: Optional[str] = Query(None),
+    situacao: Optional[str] = Query(None),         # Nome enviado pelo frontend
+    situacao_atual: Optional[str] = Query(None),   # Compatibilidade com chamadas diretas
+    edital: Optional[str] = Query(None),
+    ano: Optional[str] = Query(None),              # Aceita string para tratar ano de forma flexível
+    area: Optional[str] = Query(None),
+    grupo_pesquisa: Optional[str] = Query(None),
+    coordenador: Optional[str] = Query(None),
+    pagina: int = Query(1, ge=1),
+    por_pagina: int = Query(100, ge=1, le=100),
+    ordenar_por: str = Query("id"),
+    direcao: Literal["asc", "desc"] = Query("asc"),
+    limite: Optional[int] = Query(None, ge=1, le=100),  # Compatibilidade com chamadas anteriores
+    db: Session = Depends(get_db)
+):
+    query = construir_query_projetos(
+        db, titulo, campus, situacao, situacao_atual, edital, ano, area,
+        grupo_pesquisa, coordenador
+    )
+    total_registros = query.count()
+    tamanho_pagina = limite if limite is not None else por_pagina
+    query = ordenar_query_projetos(query, ordenar_por, direcao)
     projetos_salvos = query.offset((pagina - 1) * tamanho_pagina).limit(tamanho_pagina).all()
     total_paginas = (total_registros + tamanho_pagina - 1) // tamanho_pagina
     
@@ -184,6 +209,114 @@ def listar_projetos(
         "por_pagina": tamanho_pagina,
         "total_paginas": total_paginas
     }
+
+
+def proteger_valor_csv(valor) -> str:
+    texto = "" if valor is None else str(valor)
+    valor_inicial = texto.lstrip(" \t\r\n")
+    if valor_inicial.startswith(("=", "+", "-", "@")) and valor_inicial != "-":
+        return f"'{texto}"
+    return texto
+
+
+@app.get("/api/projetos/exportar")
+def exportar_projetos_csv(
+    titulo: Optional[str] = Query(None),
+    campus: Optional[str] = Query(None),
+    situacao: Optional[str] = Query(None),
+    situacao_atual: Optional[str] = Query(None),
+    edital: Optional[str] = Query(None),
+    ano: Optional[str] = Query(None),
+    area: Optional[str] = Query(None),
+    grupo_pesquisa: Optional[str] = Query(None),
+    coordenador: Optional[str] = Query(None),
+    ordenar_por: str = Query("id"),
+    direcao: Literal["asc", "desc"] = Query("asc"),
+    db: Session = Depends(get_db)
+):
+    query = construir_query_projetos(
+        db, titulo, campus, situacao, situacao_atual, edital, ano, area,
+        grupo_pesquisa, coordenador
+    )
+    projetos = ordenar_query_projetos(query, ordenar_por, direcao).all()
+
+    arquivo = io.StringIO(newline="")
+    escritor = csv.writer(arquivo, delimiter=";", lineterminator="\r\n")
+    escritor.writerow([
+        "Título", "Campus", "Edital", "Ano", "Situação",
+        "Área de conhecimento", "Grupo de pesquisa", "Período de execução"
+    ])
+    for projeto in projetos:
+        escritor.writerow([
+            proteger_valor_csv(projeto.titulo),
+            proteger_valor_csv(projeto.campus),
+            proteger_valor_csv(projeto.edital),
+            proteger_valor_csv(projeto.ano_edital),
+            proteger_valor_csv(projeto.situacao_atual),
+            proteger_valor_csv(projeto.area_conhecimento),
+            proteger_valor_csv(projeto.grupo_pesquisa),
+            proteger_valor_csv(projeto.periodo_execucao),
+        ])
+
+    return Response(
+        content=arquivo.getvalue().encode("utf-8-sig"),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="projetos_proppi.csv"'}
+    )
+
+
+def contar_valores_textuais_sem_preenchimento(db: Session, coluna) -> int:
+    return db.query(func.count(models.ProjetoModel.id)).filter(
+        or_(
+            coluna.is_(None),
+            func.trim(coluna) == "",
+            func.trim(coluna) == "-"
+        )
+    ).scalar() or 0
+
+
+@app.get("/api/projetos/qualidade")
+def obter_qualidade_dados(db: Session = Depends(get_db)):
+    metadado = db.query(models.MetadadoImportacao).filter(
+        models.MetadadoImportacao.id == 1
+    ).first()
+    total_registros = db.query(func.count(models.ProjetoModel.id)).scalar() or 0
+
+    campos_textuais = [
+        ("Título", models.ProjetoModel.titulo),
+        ("Resumo", models.ProjetoModel.resumo),
+        ("Edital", models.ProjetoModel.edital),
+        ("Coordenador", models.ProjetoModel.coordenador),
+        ("Área de conhecimento", models.ProjetoModel.area_conhecimento),
+        ("Grupo de pesquisa", models.ProjetoModel.grupo_pesquisa),
+        ("Campus", models.ProjetoModel.campus),
+        ("Período de execução", models.ProjetoModel.periodo_execucao),
+        ("Situação atual", models.ProjetoModel.situacao_atual),
+    ]
+    campos_sem_preenchimento = [
+        {
+            "campo": nome,
+            "registros": contar_valores_textuais_sem_preenchimento(db, coluna)
+        }
+        for nome, coluna in campos_textuais
+    ]
+    campos_sem_preenchimento.insert(3, {
+        "campo": "Ano do edital",
+        "registros": db.query(func.count(models.ProjetoModel.id)).filter(
+            or_(
+                models.ProjetoModel.ano_edital.is_(None),
+                models.ProjetoModel.ano_edital == 0
+            )
+        ).scalar() or 0
+    })
+
+    return {
+        "ultima_atualizacao": metadado.ultima_atualizacao if metadado else None,
+        "registros_importados": metadado.registros_importados if metadado else None,
+        "total_registros": total_registros,
+        "campos_sem_preenchimento": campos_sem_preenchimento
+    }
+
 
 # 5.1 Rota para indicadores e Business Intelligence (DEVE VIR ANTES da rota de ID)
 @app.get("/api/projetos/indicadores")

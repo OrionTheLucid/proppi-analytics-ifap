@@ -20,8 +20,25 @@ function buscarProjetos(filtros = {}, limite = 50, opcoes = {}) {
     return requisitar('/api/projetos', parametros);
 }
 
+async function exportarProjetosCSV(filtros = {}, ordenacao = {}) {
+    const url = new URL(API_URL + '/api/projetos/exportar');
+    Object.entries({ ...filtros, ...ordenacao }).forEach(([chave, valor]) => {
+        if (valor !== undefined && valor !== null && String(valor).trim() !== '') {
+            url.searchParams.set(chave, valor);
+        }
+    });
+
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`HTTP ${res.status} ao exportar projetos`);
+    return res.blob();
+}
+
 function buscarIndicadores(params = {}) {
     return requisitar('/api/projetos/indicadores', params);
+}
+
+function buscarQualidadeDados() {
+    return requisitar('/api/projetos/qualidade');
 }
 
 function buscarProjeto(id) {

@@ -1,69 +1,69 @@
 import pandas as pd
+from datetime import datetime, timezone
 from database import Sessionlocal, engine
 import models
 
-# Garante que o banco de dados e as tabelas mapeadas no models.py sejam geradas fisicamente no SQlite antes de iniciar a inserção
-# Remove a tabela antiga se ela existir (evitando dados duplicados) e recria do zero
-models.ProjetoModel.__table__.drop(engine, checkfirst=True)
-models.Base.metadata.create_all(bind=engine)
 
-def importar_planilha():
+def importar_planilha(caminho_arquivo=None):
     # Caminho do arquivo da planilha institucional consolidada
-    caminho_arquivo = r"C:\Users\teksu\Documents\Banco de Dados PROPPI\todos_os_projetos.xlsx"
+    if caminho_arquivo is None:
+        caminho_arquivo = r"C:\Users\teksu\Documents\Banco de Dados PROPPI\todos_os_projetos.xlsx"
     print(f"Lendo a planilha {caminho_arquivo}...")
 
     # Leitura da primeira aba da planilha utilizando o Pandas
-    xls = pd.ExcelFile(caminho_arquivo)
-    df = pd.read_excel(caminho_arquivo, sheet_name=xls.sheet_names[0])
+    with pd.ExcelFile(caminho_arquivo) as xls:
+        df = pd.read_excel(xls, sheet_name=xls.sheet_names[0])
+    if len(df.columns) < 11:
+        raise ValueError("A planilha precisa conter pelo menos 11 colunas no formato esperado.")
+    if df.empty:
+        raise ValueError("A planilha não contém projetos para importar.")
 
     # Substitui células vazias ou nulas (NaN) por um traço ("-") para padronizar
     df = df.fillna("-")
 
-    # Abre uma sessão ativa de conexão com o banco de dados
+    projetos = []
+    for _, linha in df.iterrows():
+        ano_val = linha.iloc[4]
+        ano_int = int(ano_val) if str(ano_val).isdigit() else 0
+
+        projetos.append(models.ProjetoModel(
+            titulo=str(linha.iloc[1]),
+            resumo=str(linha.iloc[2]),
+            edital=str(linha.iloc[3]),
+            ano_edital=ano_int,
+            coordenador=str(linha.iloc[5]),
+            area_conhecimento=str(linha.iloc[6]),
+            grupo_pesquisa=str(linha.iloc[7]),
+            campus=str(linha.iloc[8]),
+            periodo_execucao=str(linha.iloc[9]),
+            situacao_atual=str(linha.iloc[10])
+        ))
+
+    models.Base.metadata.create_all(bind=engine)
     db = Sessionlocal()
     print(f"Iniciando a importação de {len(df)} registros para o banco de dados")
 
-    contador = 0
-
     try:
-        # Pecorre cada linha da planilha utilizando os índices numéricos (iloc) para garantir precisão absoluta na extração de cada coluna
-        for index, linha in df.iterrows():
+        db.query(models.ProjetoModel).delete(synchronize_session=False)
+        db.add_all(projetos)
 
-            # Tratamento do ano do edital para garantir que seja um número inteiro seguro
-            ano_val = linha.iloc[4]
-            ano_int = int(ano_val) if str(ano_val).isdigit() else 0
+        metadado = db.query(models.MetadadoImportacao).filter(
+            models.MetadadoImportacao.id == 1
+        ).first()
+        if metadado is None:
+            metadado = models.MetadadoImportacao(id=1)
+            db.add(metadado)
+        metadado.ultima_atualizacao = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        metadado.registros_importados = len(projetos)
 
-            # Mapeamento exato das colunas institucionais para o modelo do banco:
-            # Índice 1: Título | Índice 2: Resumo | Índice 3: Edital | Índice 4: Ano
-            # Índice 5: Coordenador | Índice 6: Área | Índice 7: Grupo | Índice 8: Campus
-            # Índice 9: Período | Índice 10: Situação Atual
-            novo_projeto = models.ProjetoModel(
-                titulo=str(linha.iloc[1]),
-                resumo=str(linha.iloc[2]),
-                edital=str(linha.iloc[3]),
-                ano_edital=ano_int,
-                coordenador=str(linha.iloc[5]),
-                area_conhecimento=str(linha.iloc[6]),
-                grupo_pesquisa=str(linha.iloc[7]),
-                campus=str(linha.iloc[8]),
-                periodo_execucao=str(linha.iloc[9]),
-                situacao_atual=str(linha.iloc[10])
-            )
-
-            # Adiciona o registro na sessão do banco
-            db.add(novo_projeto)
-            contador += 1
-
-        # Efetiva a gravação definitiva de todos os registros no SQLite
         db.commit()
-        print(f"Sucesso absoluto! {contador} projetos foram importados e salvos no banco de dados.")
+        print(f"Importação concluída: {len(projetos)} projetos salvos.")
 
     except Exception as e:
-        # Em caso de qualquer falha, desfaz qualquer alteração pendente para proteger o banco de dados
         db.rollback()
-        print(f"Erro crítico durante a importação: {e}")
+        print(f"Erro durante a importação; a base anterior foi preservada: {e}")
+        raise
     finally:
-        # Fecha obrigatoriamente a sessão de conexão com o banco de dados
         db.close()
 
 if __name__ == "__main__":

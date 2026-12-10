@@ -22,3 +22,11 @@ class ProjetoModel(Base):
     periodo_execucao = Column(String)
     situacao_atual = Column(String, index=True)
 
+
+class MetadadoImportacao(Base):
+    __tablename__ = "metadados_importacao"
+
+    id = Column(Integer, primary_key=True)
+    ultima_atualizacao = Column(String(40), nullable=False)
+    registros_importados = Column(Integer, nullable=False)
+

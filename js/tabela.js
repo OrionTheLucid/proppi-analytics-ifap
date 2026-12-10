@@ -33,6 +33,7 @@ let colunaOrdenacao = 'id';
 let direcaoOrdenacao = 'asc';
 let filtrosTabela = null;
 let totalPaginas = 0;
+let totalRegistrosTabela = 0;
 
 const TAMANHOS_PAGINA = [25, 50, 100];
 const COLUNAS_ORDENACAO = ['id', 'titulo', 'campus', 'edital', 'situacao_atual'];
@@ -50,6 +51,7 @@ function atualizarControlesPaginacao(totalRegistros) {
     const paginaAnterior = document.getElementById('pagina-anterior');
     const paginaProxima = document.getElementById('pagina-proxima');
     const seletorTamanho = document.getElementById('tamanho-pagina');
+    const botaoExportar = document.getElementById('btn-exportar-projetos');
     const semResultados = totalRegistros === 0;
 
     if (paginaTexto) {
@@ -60,6 +62,7 @@ function atualizarControlesPaginacao(totalRegistros) {
     if (paginaAnterior) paginaAnterior.disabled = semResultados || paginaAtual <= 1;
     if (paginaProxima) paginaProxima.disabled = semResultados || paginaAtual >= totalPaginas;
     if (seletorTamanho) seletorTamanho.value = String(tamanhoPagina);
+    if (botaoExportar) botaoExportar.disabled = semResultados;
 }
 
 function atualizarIndicadoresOrdenacao() {
@@ -102,6 +105,7 @@ async function carregarProjetos() {
         });
         if (minha !== sequenciaTabela) return; // chegou uma busca mais nova: descarta esta
 
+        totalRegistrosTabela = data.total_registros || 0;
         totalPaginas = data.total_paginas || 0;
         if (totalPaginas > 0 && paginaAtual > totalPaginas) {
             paginaAtual = totalPaginas;
@@ -111,18 +115,18 @@ async function carregarProjetos() {
         tabela.innerHTML = "";
         if (!data.resultados || data.resultados.length === 0) {
             tabela.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-500">Nenhum projeto encontrado.</td></tr>`;
-            if (contador) contador.innerText = `0 de ${data.total_registros || 0} registros`;
-            atualizarControlesPaginacao(data.total_registros || 0);
+            if (contador) contador.innerText = `0 de ${totalRegistrosTabela} registros`;
+            atualizarControlesPaginacao(totalRegistrosTabela);
             atualizarIndicadoresOrdenacao();
             return;
         }
 
         const primeiroRegistro = ((paginaAtual - 1) * tamanhoPagina) + 1;
-        const ultimoRegistro = Math.min(paginaAtual * tamanhoPagina, data.total_registros);
+        const ultimoRegistro = Math.min(paginaAtual * tamanhoPagina, totalRegistrosTabela);
         if (contador) {
-            contador.innerText = `Mostrando ${primeiroRegistro}-${ultimoRegistro} de ${data.total_registros} registros`;
+            contador.innerText = `Mostrando ${primeiroRegistro}-${ultimoRegistro} de ${totalRegistrosTabela} registros`;
         }
-        atualizarControlesPaginacao(data.total_registros);
+        atualizarControlesPaginacao(totalRegistrosTabela);
         atualizarIndicadoresOrdenacao();
 
         data.resultados.forEach(p => {
@@ -142,6 +146,8 @@ async function carregarProjetos() {
     } catch (error) {
         if (minha !== sequenciaTabela) return;
         console.error("Erro ao carregar projetos:", error);
+        totalRegistrosTabela = 0;
+        atualizarControlesPaginacao(totalRegistrosTabela);
         tabela.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-red-500">Erro ao carregar os dados.</td></tr>`;
     } finally {
         // Só remove o efeito de carregamento se esta ainda for a busca mais recente
@@ -174,6 +180,36 @@ function alterarOrdenacao(coluna) {
     }
     paginaAtual = 1;
     carregarProjetos();
+}
+
+async function exportarProjetosFiltrados() {
+    const botao = document.getElementById('btn-exportar-projetos');
+    const status = document.getElementById('exportacao-status');
+    if (!botao || botao.disabled || totalRegistrosTabela === 0) return;
+
+    botao.disabled = true;
+    if (status) status.innerText = 'Preparando o arquivo CSV...';
+
+    try {
+        const arquivo = await exportarProjetosCSV(lerFiltros(), {
+            ordenar_por: colunaOrdenacao,
+            direcao: direcaoOrdenacao
+        });
+        const url = URL.createObjectURL(arquivo);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = 'projetos_proppi.csv';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+        if (status) status.innerText = 'Download do CSV iniciado.';
+    } catch (error) {
+        console.error('Erro ao exportar projetos:', error);
+        if (status) status.innerText = 'Não foi possível gerar o arquivo CSV.';
+    } finally {
+        botao.disabled = totalRegistrosTabela === 0;
+    }
 }
 
 async function abrirDetalhes(id) {
