@@ -327,14 +327,49 @@
                 <table class="w-full text-left border-collapse">
                     <thead>
                         <tr class="border-b border-slate-200 dark:border-slate-800 text-slate-400 text-sm uppercase">
-                            <th class="py-3 px-4">Título</th>
-                            <th class="py-3 px-4">Campus</th>
-                            <th class="py-3 px-4">Edital</th>
-                            <th class="py-3 px-4">Situação</th>
+                            <th class="py-3 px-4" data-ordenar="titulo" aria-sort="none">
+                                <button type="button" class="inline-flex items-center gap-2 hover:text-slate-700 dark:hover:text-slate-200" onclick="alterarOrdenacao('titulo')">
+                                    Título <span data-indicador-ordenacao aria-hidden="true">↕</span>
+                                </button>
+                            </th>
+                            <th class="py-3 px-4" data-ordenar="campus" aria-sort="none">
+                                <button type="button" class="inline-flex items-center gap-2 hover:text-slate-700 dark:hover:text-slate-200" onclick="alterarOrdenacao('campus')">
+                                    Campus <span data-indicador-ordenacao aria-hidden="true">↕</span>
+                                </button>
+                            </th>
+                            <th class="py-3 px-4" data-ordenar="edital" aria-sort="none">
+                                <button type="button" class="inline-flex items-center gap-2 hover:text-slate-700 dark:hover:text-slate-200" onclick="alterarOrdenacao('edital')">
+                                    Edital <span data-indicador-ordenacao aria-hidden="true">↕</span>
+                                </button>
+                            </th>
+                            <th class="py-3 px-4" data-ordenar="situacao_atual" aria-sort="none">
+                                <button type="button" class="inline-flex items-center gap-2 hover:text-slate-700 dark:hover:text-slate-200" onclick="alterarOrdenacao('situacao_atual')">
+                                    Situação <span data-indicador-ordenacao aria-hidden="true">↕</span>
+                                </button>
+                            </th>
                         </tr>
                     </thead>
                     <tbody id="tabela-projetos" class="divide-y divide-slate-100 dark:divide-slate-800 text-sm"></tbody>
                 </table>
+            </div>
+            <div class="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm text-slate-600 dark:text-slate-300">
+                <label class="inline-flex items-center gap-2">
+                    <span>Registros por página</span>
+                    <select id="tamanho-pagina" onchange="alterarTamanhoPagina(this.value)" class="rounded-md border border-slate-300 bg-white px-2 py-1 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
+                        <option value="25">25</option>
+                        <option value="50">50</option>
+                        <option value="100">100</option>
+                    </select>
+                </label>
+                <div class="inline-flex items-center gap-3">
+                    <button id="pagina-anterior" type="button" onclick="irParaPagina(-1)" disabled class="rounded-md border border-slate-300 px-3 py-1 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700">
+                        Anterior
+                    </button>
+                    <span id="pagina-atual" aria-live="polite">Página 0 de 0</span>
+                    <button id="pagina-proxima" type="button" onclick="irParaPagina(1)" disabled class="rounded-md border border-slate-300 px-3 py-1 disabled:cursor-not-allowed disabled:opacity-40 dark:border-slate-700">
+                        Próxima
+                    </button>
+                </div>
             </div>
         </div>
 

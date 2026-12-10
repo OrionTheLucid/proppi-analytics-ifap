@@ -27,6 +27,15 @@ const CAMPOS_FILTRO = {
 };
 
 let sequenciaTabela = 0;
+let paginaAtual = 1;
+let tamanhoPagina = 25;
+let colunaOrdenacao = 'id';
+let direcaoOrdenacao = 'asc';
+let filtrosTabela = null;
+let totalPaginas = 0;
+
+const TAMANHOS_PAGINA = [25, 50, 100];
+const COLUNAS_ORDENACAO = ['id', 'titulo', 'campus', 'edital', 'situacao_atual'];
 
 function lerFiltros() {
     const filtros = {};
@@ -36,26 +45,85 @@ function lerFiltros() {
     return filtros;
 }
 
+function atualizarControlesPaginacao(totalRegistros) {
+    const paginaTexto = document.getElementById('pagina-atual');
+    const paginaAnterior = document.getElementById('pagina-anterior');
+    const paginaProxima = document.getElementById('pagina-proxima');
+    const seletorTamanho = document.getElementById('tamanho-pagina');
+    const semResultados = totalRegistros === 0;
+
+    if (paginaTexto) {
+        paginaTexto.innerText = semResultados
+            ? 'Página 0 de 0'
+            : `Página ${paginaAtual} de ${totalPaginas}`;
+    }
+    if (paginaAnterior) paginaAnterior.disabled = semResultados || paginaAtual <= 1;
+    if (paginaProxima) paginaProxima.disabled = semResultados || paginaAtual >= totalPaginas;
+    if (seletorTamanho) seletorTamanho.value = String(tamanhoPagina);
+}
+
+function atualizarIndicadoresOrdenacao() {
+    document.querySelectorAll('[data-ordenar]').forEach(cabecalho => {
+        const coluna = cabecalho.dataset.ordenar;
+        const ativo = coluna === colunaOrdenacao;
+        const indicador = cabecalho.querySelector('[data-indicador-ordenacao]');
+        cabecalho.setAttribute(
+            'aria-sort',
+            ativo ? (direcaoOrdenacao === 'asc' ? 'ascending' : 'descending') : 'none'
+        );
+        if (indicador) {
+            indicador.innerText = ativo
+                ? (direcaoOrdenacao === 'asc' ? '▲' : '▼')
+                : '↕';
+        }
+    });
+}
+
 async function carregarProjetos() {
     const tabela = document.getElementById('tabela-projetos');
     if (!tabela) return;
 
     const minha = ++sequenciaTabela;
     const contador = document.getElementById('contador-exibicao');
+    const filtros = lerFiltros();
+    const filtrosAtuais = JSON.stringify(filtros);
+    if (filtrosAtuais !== filtrosTabela) {
+        paginaAtual = 1;
+        filtrosTabela = filtrosAtuais;
+    }
 
     try {
         tabela.classList.add('opacity-40', 'pointer-events-none', 'transition-opacity');
-        const data = await buscarProjetos(lerFiltros(), 50);
+        const data = await buscarProjetos(filtros, null, {
+            pagina: paginaAtual,
+            por_pagina: tamanhoPagina,
+            ordenar_por: colunaOrdenacao,
+            direcao: direcaoOrdenacao
+        });
         if (minha !== sequenciaTabela) return; // chegou uma busca mais nova: descarta esta
+
+        totalPaginas = data.total_paginas || 0;
+        if (totalPaginas > 0 && paginaAtual > totalPaginas) {
+            paginaAtual = totalPaginas;
+            return carregarProjetos();
+        }
 
         tabela.innerHTML = "";
         if (!data.resultados || data.resultados.length === 0) {
             tabela.innerHTML = `<tr><td colspan="4" class="py-6 text-center text-slate-500">Nenhum projeto encontrado.</td></tr>`;
-            if (contador) contador.innerText = "0 registros";
+            if (contador) contador.innerText = `0 de ${data.total_registros || 0} registros`;
+            atualizarControlesPaginacao(data.total_registros || 0);
+            atualizarIndicadoresOrdenacao();
             return;
         }
 
-        if (contador) contador.innerText = `Mostrando ${data.resultados.length} registros`;
+        const primeiroRegistro = ((paginaAtual - 1) * tamanhoPagina) + 1;
+        const ultimoRegistro = Math.min(paginaAtual * tamanhoPagina, data.total_registros);
+        if (contador) {
+            contador.innerText = `Mostrando ${primeiroRegistro}-${ultimoRegistro} de ${data.total_registros} registros`;
+        }
+        atualizarControlesPaginacao(data.total_registros);
+        atualizarIndicadoresOrdenacao();
 
         data.resultados.forEach(p => {
             const linha = document.createElement('tr');
@@ -79,6 +147,33 @@ async function carregarProjetos() {
         // Só remove o efeito de carregamento se esta ainda for a busca mais recente
         if (minha === sequenciaTabela) tabela.classList.remove('opacity-40', 'pointer-events-none');
     }
+}
+
+function irParaPagina(delta) {
+    const destino = paginaAtual + delta;
+    if (destino < 1 || destino > totalPaginas) return;
+    paginaAtual = destino;
+    carregarProjetos();
+}
+
+function alterarTamanhoPagina(valor) {
+    const novoTamanho = Number(valor);
+    if (!TAMANHOS_PAGINA.includes(novoTamanho) || novoTamanho === tamanhoPagina) return;
+    tamanhoPagina = novoTamanho;
+    paginaAtual = 1;
+    carregarProjetos();
+}
+
+function alterarOrdenacao(coluna) {
+    if (!COLUNAS_ORDENACAO.includes(coluna)) return;
+    if (coluna === colunaOrdenacao) {
+        direcaoOrdenacao = direcaoOrdenacao === 'asc' ? 'desc' : 'asc';
+    } else {
+        colunaOrdenacao = coluna;
+        direcaoOrdenacao = 'asc';
+    }
+    paginaAtual = 1;
+    carregarProjetos();
 }
 
 async function abrirDetalhes(id) {

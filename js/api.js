@@ -13,8 +13,11 @@ async function requisitar(caminho, params = {}) {
 }
 
 // filtros: { titulo, campus, situacao, edital, ano, area, grupo_pesquisa, coordenador }
-function buscarProjetos(filtros = {}, limite = 50) {
-    return requisitar('/api/projetos', { ...filtros, limite });
+// Mantém o limite posicional usado pelo autocomplete; a tabela pode enviar paginação em opcoes.
+function buscarProjetos(filtros = {}, limite = 50, opcoes = {}) {
+    const parametros = { ...filtros, ...opcoes };
+    if (limite !== null && limite !== undefined) parametros.limite = limite;
+    return requisitar('/api/projetos', parametros);
 }
 
 function buscarIndicadores(params = {}) {

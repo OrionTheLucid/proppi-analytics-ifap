@@ -1,7 +1,7 @@
 from fastapi import FastAPI, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 from sqlalchemy import func, event
-from typing import List, Optional
+from typing import List, Literal, Optional
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 import models
@@ -81,7 +81,11 @@ def listar_projetos(
     area: Optional[str] = Query(None),
     grupo_pesquisa: Optional[str] = Query(None),
     coordenador: Optional[str] = Query(None),
-    limite: Optional[int] = Query(100),            # Limite opcional para otimizar a velocidade
+    pagina: int = Query(1, ge=1),
+    por_pagina: int = Query(100, ge=1, le=100),
+    ordenar_por: str = Query("id"),
+    direcao: Literal["asc", "desc"] = Query("asc"),
+    limite: Optional[int] = Query(None, ge=1, le=100),  # Compatibilidade com chamadas anteriores
     db: Session = Depends(get_db)
 ):
     query = db.query(models.ProjetoModel)
@@ -152,12 +156,33 @@ def listar_projetos(
      termo = f"%{normalizar_texto(coordenador)}%"
      query = query.filter(func.normalizar(models.ProjetoModel.coordenador).like(termo))
 
-    # Aplica o limite para garantir resposta rápida na interface
-    projetos_salvos = query.limit(limite).all()
+    total_registros = query.count()
+    tamanho_pagina = limite if limite is not None else por_pagina
+    colunas_ordenacao = {
+        "id": models.ProjetoModel.id,
+        "titulo": models.ProjetoModel.titulo,
+        "campus": models.ProjetoModel.campus,
+        "edital": models.ProjetoModel.edital,
+        "situacao_atual": models.ProjetoModel.situacao_atual,
+    }
+    coluna_ordenacao = colunas_ordenacao.get(ordenar_por)
+    if coluna_ordenacao is None:
+        raise HTTPException(status_code=422, detail="Campo de ordenação inválido.")
+
+    ordenacao = coluna_ordenacao.asc() if direcao == "asc" else coluna_ordenacao.desc()
+    query = query.order_by(ordenacao)
+    if ordenar_por != "id":
+        query = query.order_by(models.ProjetoModel.id.asc())
+
+    projetos_salvos = query.offset((pagina - 1) * tamanho_pagina).limit(tamanho_pagina).all()
+    total_paginas = (total_registros + tamanho_pagina - 1) // tamanho_pagina
     
     return {
-        "total_registros": len(projetos_salvos),
-        "resultados": projetos_salvos
+        "total_registros": total_registros,
+        "resultados": projetos_salvos,
+        "pagina": pagina,
+        "por_pagina": tamanho_pagina,
+        "total_paginas": total_paginas
     }
 
 # 5.1 Rota para indicadores e Business Intelligence (DEVE VIR ANTES da rota de ID)
