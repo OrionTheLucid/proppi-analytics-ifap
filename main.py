@@ -318,6 +318,59 @@ def obter_qualidade_dados(db: Session = Depends(get_db)):
     }
 
 
+def resumir_comparacao_projetos(query, valor: str):
+    total_projetos = query.count()
+    distribuicao = query.with_entities(
+        models.ProjetoModel.situacao_atual,
+        func.count(models.ProjetoModel.id)
+    ).group_by(models.ProjetoModel.situacao_atual).all()
+
+    return {
+        "valor": valor,
+        "total_projetos": total_projetos,
+        "distribuicao_por_situacao": {
+            str(situacao) if situacao is not None else "Sem situação": quantidade
+            for situacao, quantidade in distribuicao
+        }
+    }
+
+
+@app.get("/api/projetos/comparar")
+def comparar_projetos(
+    dimensao: Literal["ano", "campus"] = Query(...),
+    valor_a: str = Query(..., min_length=1, max_length=100),
+    valor_b: str = Query(..., min_length=1, max_length=100),
+    db: Session = Depends(get_db)
+):
+    valor_a = valor_a.strip()
+    valor_b = valor_b.strip()
+    if not valor_a or not valor_b:
+        raise HTTPException(status_code=422, detail="Informe os dois valores para comparação.")
+    if valor_a.casefold() == valor_b.casefold():
+        raise HTTPException(status_code=422, detail="Escolha dois valores diferentes.")
+
+    if dimensao == "ano":
+        try:
+            ano_a = int(valor_a)
+            ano_b = int(valor_b)
+        except ValueError:
+            raise HTTPException(status_code=422, detail="Os valores de ano devem ser numéricos.")
+
+        query_a = db.query(models.ProjetoModel).filter(models.ProjetoModel.ano_edital == ano_a)
+        query_b = db.query(models.ProjetoModel).filter(models.ProjetoModel.ano_edital == ano_b)
+    else:
+        query_a = construir_query_projetos(db, campus=valor_a)
+        query_b = construir_query_projetos(db, campus=valor_b)
+
+    return {
+        "dimensao": dimensao,
+        "comparacoes": [
+            resumir_comparacao_projetos(query_a, valor_a),
+            resumir_comparacao_projetos(query_b, valor_b)
+        ]
+    }
+
+
 # 5.1 Rota para indicadores e Business Intelligence (DEVE VIR ANTES da rota de ID)
 @app.get("/api/projetos/indicadores")
 def obter_indicadores(campus: Optional[str] = Query(None), db: Session = Depends(get_db)):

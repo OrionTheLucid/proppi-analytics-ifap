@@ -1,6 +1,7 @@
 // ===== Inicialização (carregado por último) =====
 montarMapaCampus();
 iniciarFiltros();
+iniciarComparacao();
 carregarIndicadores();
 carregarProjetos();
 carregarResumoQualidade();

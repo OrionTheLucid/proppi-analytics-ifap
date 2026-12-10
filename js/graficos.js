@@ -12,6 +12,7 @@ async function carregarIndicadores() {
         atualizarKPIs(data); // depois do mapa, que calcula contagemCampus
         renderizarListaAreas(data.distribuicao_por_area);
         renderizarListaGrupos(data.distribuicao_por_grupo);
+        prepararOpcoesComparacao(data);
     } catch (error) {
         console.error("Erro ao carregar indicadores:", error);
     }

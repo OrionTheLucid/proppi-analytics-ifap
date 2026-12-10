@@ -25,3 +25,7 @@ O endpoint `GET /api/projetos/exportar` aceita os filtros da listagem e os parâ
 O endpoint `GET /api/projetos/qualidade` informa a última importação bem-sucedida, a quantidade importada, o total atual e uma contagem informativa de campos sem preenchimento. São contabilizados valores nulos, vazios ou `-` nos campos textuais e valores nulos ou `0` no ano do edital. Essas contagens não classificam automaticamente os registros como inválidos.
 
 O importador atualiza a data e a quantidade somente junto com a substituição bem-sucedida dos projetos. Planilhas vazias ou com menos de 11 colunas são rejeitadas antes da alteração da base. A data das bases importadas antes desse recurso não pode ser inferida e aparecerá como não registrada até a próxima importação bem-sucedida.
+
+## Comparação de anos e campi
+
+O painel preenche as opções com os anos e campi disponíveis nos indicadores e permite comparar dois deles. Exibe os totais, a variação geral de A para B e, por situação, as quantidades, a participação percentual no total de cada opção e a variação B − A. Valores positivos indicam aumento de A para B; valores negativos indicam redução. O endpoint `GET /api/projetos/comparar` aceita `dimensao` (`ano` ou `campus`), `valor_a` e `valor_b`; não retorna dados individuais dos projetos.

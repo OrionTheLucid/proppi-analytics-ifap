@@ -41,6 +41,14 @@ function buscarQualidadeDados() {
     return requisitar('/api/projetos/qualidade');
 }
 
+function buscarComparacaoProjetos(dimensao, valorA, valorB) {
+    return requisitar('/api/projetos/comparar', {
+        dimensao,
+        valor_a: valorA,
+        valor_b: valorB
+    });
+}
+
 function buscarProjeto(id) {
     return requisitar(`/api/projetos/${encodeURIComponent(id)}`);
 }
