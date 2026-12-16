@@ -16,8 +16,9 @@
             <h1 class="text-2xl font-bold">Sistema de Gestão de Projetos - PROPPI</h1>
             <p class="text-emerald-200 dark:text-slate-400 text-sm">Instituto Federal de Educação, Ciência e Tecnologia do Amapá (Painel Analítico)</p>
         </div>
-        <button onclick="alternarDarkMode()" class="bg-emerald-700 dark:bg-slate-800 hover:bg-emerald-900 dark:hover:bg-slate-700 px-4 py-2.5 rounded-lg text-sm transition">
-        Dark | Light Mode
+        <button id="btn-alternar-tema" type="button" onclick="alternarDarkMode()" class="theme-toggle" aria-label="Ativar modo escuro" aria-pressed="false" title="Ativar modo escuro">
+            <img class="theme-toggle__icon theme-toggle__icon--moon" src="/assets/icons/moon.svg" alt="" aria-hidden="true">
+            <img class="theme-toggle__icon theme-toggle__icon--sun" src="/assets/icons/sun.svg" alt="" aria-hidden="true">
         </button>
     </header>
 

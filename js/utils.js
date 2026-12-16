@@ -14,10 +14,21 @@ function escaparHtml(texto) {
 }
 
 // Modo escuro global
+function atualizarBotaoTema(escuro) {
+    const botao = document.getElementById('btn-alternar-tema');
+    if (!botao) return;
+
+    const acao = escuro ? 'Ativar modo claro' : 'Ativar modo escuro';
+    botao.setAttribute('aria-pressed', String(escuro));
+    botao.setAttribute('aria-label', acao);
+    botao.title = acao;
+}
+
 function alternarDarkMode() {
     const html = document.documentElement;
     const escuro = html.classList.toggle('dark');
     localStorage.setItem('tema', escuro ? 'dark' : 'light');
+    atualizarBotaoTema(escuro);
 
     // Re-renderiza os gráficos com as cores de contraste do tema atual
     if (dadosIndicadoresGlobais) {
@@ -28,3 +39,4 @@ function alternarDarkMode() {
 if (localStorage.getItem('tema') === 'dark') {
     document.documentElement.classList.add('dark');
 }
+atualizarBotaoTema(document.documentElement.classList.contains('dark'));

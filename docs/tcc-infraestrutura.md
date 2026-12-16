@@ -36,6 +36,7 @@ Preparar uma implantação reproduzível da aplicação com containers e Nginx c
 - O arquivo SQLite fica fora da imagem e é mantido em armazenamento persistente montado no serviço da aplicação; o Compose deverá definir `DATABASE_URL` para apontar ao caminho montado.
 - A imagem do backend usa a série Python 3.14, executa Uvicorn como usuário não-root e verifica a API e o banco pela rota `/health`.
 - O Nginx serve `index.html`, `style.css` e `js/`, e encaminha `/api/`, `/health`, `/docs`, `/redoc` e `/openapi.json` para o FastAPI.
+- Arquivos visuais do site ficam em `assets/` (separados em `icons/`, `images/` e `logos/`) e são copiados para a raiz pública do Nginx, podendo ser referenciados pelo navegador em `/assets/...`.
 - O Compose conecta o Nginx às redes frontend e backend; a rede backend é interna e também contém o FastAPI. O volume nomeado `proppi_data` persiste `/data/proppi.db`.
 - O build multi-stage do Nginx usa Node.js e Tailwind CLI para gerar o CSS; Chart.js e `chartjs-plugin-datalabels` são copiados do `node_modules` para assets estáticos servidos pelo Nginx. As versões são fixadas em `package.json` e `package-lock.json`.
 - O caminho do banco e o endereço-base da API devem ser configuráveis para evitar dependência de caminhos ou endereços de localhost.
@@ -86,3 +87,11 @@ Adicionar entradas datadas após cada etapa, incluindo arquivos modificados, mot
 ### 2026-12-16 — Assets frontend locais
 
 O HTML passou a carregar o CSS compilado e as bibliotecas de gráficos do Nginx. O `nginx/Dockerfile` agora instala as dependências via `npm ci`, compila Tailwind CSS no estágio Node e copia somente os assets necessários para a imagem final. As versões são controladas pelo `package-lock.json`; o build ainda usa a rede para acessar o registry npm, mas a interface em execução não faz chamadas a CDNs. O teste com o navegador confirmou o carregamento do CSS e das bibliotecas, sem erros JavaScript ou requisições externas. A base SQLite do Compose continua vazia, sem dados institucionais.
+
+### 2026-12-16 — Diretórios para assets visuais
+
+Criadas as pastas `assets/icons/`, `assets/images/` e `assets/logos/` para organizar SVGs, imagens e marcas do frontend. O `nginx/Dockerfile` copia `assets/` para a raiz pública do Nginx; os arquivos adicionados poderão ser usados por URLs como `/assets/icons/nome-do-icone.svg`. Nenhum asset visual foi adicionado nesta etapa.
+
+### 2026-12-16 — Alternador visual de tema
+
+O botão textual de tema foi substituído por um controle com os SVGs locais de lua e sol. O ícone muda com animação de rotação e escala ao alternar claro/escuro; o sol recebe um filtro CSS para ficar quase branco sem modificar o SVG original. O controle atualiza o nome acessível e o estado `aria-pressed`, e respeita a preferência de movimento reduzido do sistema. Após reconstruir a imagem web, confirmei no navegador o carregamento dos ícones e o estado correto do controle nos dois temas.
