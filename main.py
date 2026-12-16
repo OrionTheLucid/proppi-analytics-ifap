@@ -1,6 +1,6 @@
 from fastapi import FastAPI, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
-from sqlalchemy import func, event, or_
+from sqlalchemy import func, event, or_, text
 from typing import List, Literal, Optional
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
@@ -70,6 +70,11 @@ def pagina_inicial():
         "status": "Online e Operacional",
         "desenvolvedor": "Diretoria de Pesquisa, Pós-graduação e Inovação"
     }
+
+@app.get("/health", include_in_schema=False)
+def verificar_saude(db: Session = Depends(get_db)):
+    db.execute(text("SELECT 1"))
+    return {"status": "ok"}
 
 # 5. Rota para LISTAR todos os projetos salvos no banco de dados (GET) com os novos filtros
 def construir_query_projetos(

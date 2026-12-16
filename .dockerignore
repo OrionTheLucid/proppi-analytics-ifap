@@ -1,0 +1,15 @@
+.git/
+.vscode/
+venv/
+.venv/
+node_modules/
+tailwind.generated.css
+__pycache__/
+*.py[cod]
+*.db
+*.xlsx
+*.xls
+*.csv
+.env
+data/
+docs/

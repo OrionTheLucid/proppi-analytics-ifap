@@ -9,12 +9,13 @@ Preparar uma implantação reproduzível da aplicação com containers e Nginx c
 ## Levantamento inicial
 
 - Backend: FastAPI, executado com Uvicorn; dependências Python estão fixadas em `requirements.txt`.
-- Frontend: HTML, CSS e JavaScript estáticos; `js/config.js` define a API como `http://127.0.0.1:8000`.
-- Banco atual: SQLite. `database.py` usa `sqlite:///./proppi.db`, relativo ao diretório de execução.
+- Frontend: HTML, CSS e JavaScript estáticos; `js/config.js` agora usa a origem da página como base da API para que as chamadas passem pelo Nginx.
+- Banco atual: SQLite. `database.py` usa `DATABASE_URL` quando definida; sem a variável, mantém `sqlite:///./proppi.db` para preservar a execução local.
 - O arquivo `proppi.db` é ignorado pelo Git (`*.db`) e não está versionado.
 - `requirements.txt` foi normalizado de UTF-16 LE para UTF-8 sem BOM antes de usá-lo no build da imagem.
-- A configuração CORS do FastAPI permite qualquer origem; rever sua necessidade após colocar frontend e API sob a mesma origem pelo proxy.
-- Ainda é necessário verificar e documentar um endpoint de saúde apropriado para os health checks dos containers.
+- O CORS do FastAPI ainda permite qualquer origem; agora que frontend e API passam pela mesma origem, revisar se o middleware é necessário e restringir/remover a política aberta.
+- A rota `/health` verifica uma consulta simples ao banco; o health check da imagem foi validado e o Compose aguarda o backend ficar saudável antes de iniciar o Nginx.
+- O navegador recebe Tailwind CSS compilado, Chart.js e o plugin de rótulos do próprio Nginx, sem depender de CDNs públicos. O estágio de build do frontend ainda precisa acessar o registry npm para baixar as dependências fixadas; a execução da aplicação não precisa dessa conexão externa.
 
 ## Decisões registradas
 
@@ -23,13 +24,20 @@ Preparar uma implantação reproduzível da aplicação com containers e Nginx c
 | 2026-12-16 | Usar Nginx como proxy reverso no protótipo local do TCC. | Escolhido; validar a configuração no ambiente de desenvolvimento. |
 | 2026-12-16 | Tratar as configurações locais como protótipo, não como aprovação para produção no IFAP. | Aguardando requisitos da TI para a implantação institucional. |
 | 2026-12-16 | Manter `requirements.txt` em UTF-8 sem BOM para compatibilidade com ferramentas de build. | Aplicado; conteúdo e versões das dependências preservados. |
+| 2026-12-16 | Abrir frontend e API juntos pelo Nginx via Docker Compose para os testes integrados, em vez de depender do Live Server separado. | Escolhido; validar quando o Compose estiver implementado. |
+| 2026-12-16 | Publicar Nginx somente em `127.0.0.1:8080`; manter FastAPI sem porta no host e em rede interna com o proxy. | Aplicado no Compose local; a exposição institucional depende dos requisitos da TI. |
+| 2026-12-16 | Remover CDNs públicos do navegador e servir localmente o CSS compilado e as bibliotecas de gráficos. | Aplicado com versões npm fixadas e lockfile; o build depende do registry npm, mas o navegador não faz requisições externas para esses assets. |
 
 ## Arquitetura inicial a validar
 
 - Docker Compose orquestra o frontend/proxy Nginx e o serviço FastAPI.
 - Nginx serve os arquivos estáticos e encaminha as rotas `/api/` para o serviço FastAPI.
 - O serviço FastAPI fica acessível ao Nginx pela rede interna do Compose; somente o Nginx publica uma porta no host.
-- O arquivo SQLite fica fora da imagem e é mantido em armazenamento persistente montado no serviço da aplicação.
+- O arquivo SQLite fica fora da imagem e é mantido em armazenamento persistente montado no serviço da aplicação; o Compose deverá definir `DATABASE_URL` para apontar ao caminho montado.
+- A imagem do backend usa a série Python 3.14, executa Uvicorn como usuário não-root e verifica a API e o banco pela rota `/health`.
+- O Nginx serve `index.html`, `style.css` e `js/`, e encaminha `/api/`, `/health`, `/docs`, `/redoc` e `/openapi.json` para o FastAPI.
+- O Compose conecta o Nginx às redes frontend e backend; a rede backend é interna e também contém o FastAPI. O volume nomeado `proppi_data` persiste `/data/proppi.db`.
+- O build multi-stage do Nginx usa Node.js e Tailwind CLI para gerar o CSS; Chart.js e `chartjs-plugin-datalabels` são copiados do `node_modules` para assets estáticos servidos pelo Nginx. As versões são fixadas em `package.json` e `package-lock.json`.
 - O caminho do banco e o endereço-base da API devem ser configuráveis para evitar dependência de caminhos ou endereços de localhost.
 - Não incluir dados institucionais ou sensíveis na imagem. Usar dados sintéticos ou autorizados para os testes do TCC.
 
@@ -41,16 +49,29 @@ Esta arquitetura é uma proposta para o protótipo; rever persistência, banco d
 |---|---|---|
 | Levantamento inicial | Identificados FastAPI/Uvicorn, frontend estático, SQLite relativo, API URL local hard-coded e codificação UTF-16 das dependências. Escolhido Nginx para o protótipo. | Worktree limpo no início; commit-base `c6c65a9`. |
 | Normalização das dependências | Convertido `requirements.txt` de UTF-16 LE para UTF-8 sem BOM; nenhuma dependência ou versão foi alterada. | Conteúdo comparado antes/depois; `python -m pip install --dry-run --no-deps --no-index -r requirements.txt` leu as 21 dependências com sucesso. |
-| Container da aplicação | Pendente | Pendente |
-| Proxy reverso e Compose | Pendente | Pendente |
-| Persistência e reinício dos serviços | Pendente | Pendente |
-| Testes funcionais via proxy e isolamento da API | Pendente | Pendente |
+| Configuração do SQLite | `database.py` lê a URL da variável `DATABASE_URL`; sem ela, mantém `sqlite:///./proppi.db`. Os argumentos específicos de conexão são aplicados somente a URLs SQLite. | Verificados o padrão local, uma URL temporária personalizada, persistência após reabrir o engine e inicialização do FastAPI criando tabelas no arquivo temporário. Nenhum dado real foi alterado. |
+| URL da API no frontend | `js/config.js` usa `window.location.origin` como origem da API; o fluxo integrado escolhido é abrir frontend e API via Nginx no Compose. | Validado pelo navegador no endereço local publicado pelo Nginx; sem erros JavaScript. |
+| Imagem da aplicação | Criados `Dockerfile` e `.dockerignore`; imagem baseada em `python:3.14-slim`, instala dependências fixadas, copia apenas os módulos do backend, usa usuário não-root e define o banco em `/data/proppi.db`. Adicionada rota `/health`, que verifica a conexão com o banco. | Build concluído; container temporário respondeu HTTP 200 em `/health` e em `/api/projetos/indicadores` (base de teste vazia), executou como usuário `app` e foi marcado `healthy` pelo Docker. |
+| Proxy reverso e Compose | Criados `nginx/Dockerfile`, `nginx/default.conf` e `compose.yaml`. O frontend é servido pelo Nginx; `/api/`, `/health` e documentação OpenAPI são encaminhados ao serviço `api`. O backend não publica porta no host; Nginx está ligado às redes frontend e backend, sendo esta interna. A porta publicada é `127.0.0.1:8080`. | `docker compose config --quiet` e build passaram; página e API retornaram HTTP 200; `/docs` e `/openapi.json` responderam; navegador carregou a interface sem erros JavaScript; backend sem bindings de porta no host. |
+| Assets frontend locais | Removidas as referências ao Tailwind CDN e ao jsDelivr. Tailwind CSS é compilado no estágio Node do build multi-stage; Chart.js e datalabels são servidos como arquivos locais. Adicionados `package.json`, `package-lock.json`, configuração e entrada do Tailwind; versões fixadas: Tailwind CSS 3.4.19, Chart.js 4.6.3 e datalabels 2.2.0. | Build da imagem web passou com `npm ci` e compilação CSS; `npm audit` reportou zero vulnerabilidades. HTML, CSS, bibliotecas e API responderam HTTP 200. No navegador, CSS carregado, `Chart` e `ChartDataLabels` disponíveis, nenhum erro de console nem requisição externa durante o carregamento. O build requer acesso ao registry npm; a execução no navegador não depende de CDN. |
+| Persistência e reinício dos serviços | O Compose monta o volume nomeado `proppi_data` em `/data`. O volume local atual foi criado vazio; o banco de desenvolvimento do host não foi copiado. | Criado um marcador sintético no banco do volume, container `api` recriado, marcador ainda presente; marcador removido após o teste. |
+| Testes funcionais via proxy e isolamento da API | Pendente de validação com dados de teste autorizados. | API exercitada com banco vazio; integração visual carregou sem erros JavaScript. |
 | Medições experimentais para o TCC | Pendente; definir condições, métricas e repetibilidade antes de coletar resultados. | Pendente |
+
+## Uso local do Compose
+
+- Iniciar e construir: `docker compose up --build -d`
+- Verificar os serviços: `docker compose ps`
+- Consultar logs: `docker compose logs -f`
+- Parar sem apagar os dados: `docker compose down`
+
+A interface local fica em `http://127.0.0.1:8080`. O volume `proppi_data` é preservado por `docker compose down`; `docker compose down --volumes` apaga o banco persistente e deve ser usado somente quando se deseja remover os dados locais.
 
 ## Critérios mínimos de validação
 
 - A aplicação e o frontend iniciam com o comando documentado, sem depender do ambiente virtual do host.
 - A interface carrega e suas chamadas à API passam pelo Nginx.
+- CSS e bibliotecas JavaScript do frontend são servidos pela mesma origem, sem requisições do navegador a CDNs públicos.
 - As rotas da API e a documentação necessária respondem através do proxy.
 - A API não tem porta publicada diretamente no host no perfil de implantação local.
 - Dados de teste continuam presentes após recriação/reinício dos containers, conforme a estratégia de persistência escolhida.
@@ -61,3 +82,7 @@ Esta arquitetura é uma proposta para o protótipo; rever persistência, banco d
 ## Histórico de alterações
 
 Adicionar entradas datadas após cada etapa, incluindo arquivos modificados, motivo das escolhas, comandos executados, resultados observados e limitações. Não registrar credenciais, tokens ou dados pessoais.
+
+### 2026-12-16 — Assets frontend locais
+
+O HTML passou a carregar o CSS compilado e as bibliotecas de gráficos do Nginx. O `nginx/Dockerfile` agora instala as dependências via `npm ci`, compila Tailwind CSS no estágio Node e copia somente os assets necessários para a imagem final. As versões são controladas pelo `package-lock.json`; o build ainda usa a rede para acessar o registry npm, mas a interface em execução não faz chamadas a CDNs. O teste com o navegador confirmou o carregamento do CSS e das bibliotecas, sem erros JavaScript ou requisições externas. A base SQLite do Compose continua vazia, sem dados institucionais.

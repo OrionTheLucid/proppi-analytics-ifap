@@ -1,0 +1,36 @@
+services:
+  api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: sqlite:////data/proppi.db
+    expose:
+      - "8000"
+    volumes:
+      - proppi_data:/data
+    networks:
+      - backend
+    restart: unless-stopped
+
+  web:
+    build:
+      context: .
+      dockerfile: nginx/Dockerfile
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:8080:80"
+    networks:
+      - frontend
+      - backend
+    restart: unless-stopped
+
+volumes:
+  proppi_data:
+
+networks:
+  frontend:
+  backend:
+    internal: true

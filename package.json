@@ -1,0 +1,13 @@
+{
+  "name": "proppi-analytics-ifap-assets",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build:css": "tailwindcss -i ./src/tailwind.css -o ./tailwind.generated.css --minify"
+  },
+  "devDependencies": {
+    "chart.js": "4.6.3",
+    "chartjs-plugin-datalabels": "2.2.0",
+    "tailwindcss": "3.4.19"
+  }
+}
