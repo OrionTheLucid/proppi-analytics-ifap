@@ -1,7 +1,20 @@
+import re
 import pandas as pd
 from datetime import datetime, timezone
+from openpyxl.utils.escape import unescape
 from database import Sessionlocal, engine
 import models
+
+
+def normalizar_resumo(valor):
+    if pd.isna(valor):
+        return "-"
+
+    texto = unescape(str(valor))
+    texto = texto.replace("\r\n", "\n").replace("\r", "\n")
+    texto = re.sub(r"[ \t]*\n[ \t]*", "\n", texto)
+    texto = re.sub(r"\n{3,}", "\n\n", texto)
+    return texto.strip()
 
 
 def importar_planilha(caminho_arquivo=None):
@@ -28,7 +41,7 @@ def importar_planilha(caminho_arquivo=None):
 
         projetos.append(models.ProjetoModel(
             titulo=str(linha.iloc[1]),
-            resumo=str(linha.iloc[2]),
+            resumo=normalizar_resumo(linha.iloc[2]),
             edital=str(linha.iloc[3]),
             ano_edital=ano_int,
             coordenador=str(linha.iloc[5]),

@@ -95,3 +95,7 @@ Criadas as pastas `assets/icons/`, `assets/images/` e `assets/logos/` para organ
 ### 2026-12-16 — Alternador visual de tema
 
 O botão textual de tema foi substituído por um controle com os SVGs locais de lua e sol. O ícone muda com animação de rotação e escala ao alternar claro/escuro; o sol recebe um filtro CSS para ficar quase branco sem modificar o SVG original. O controle atualiza o nome acessível e o estado `aria-pressed`, e respeita a preferência de movimento reduzido do sistema. Após reconstruir a imagem web, confirmei no navegador o carregamento dos ícones e o estado correto do controle nos dois temas.
+
+### 2026-12-16 — Normalização dos resumos importados
+
+O importador agora decodifica escapes de caracteres do Excel, normaliza retornos de carro como quebras de linha e limita sequências excessivas de linhas vazias. O modal preserva essas quebras para leitura. Foram normalizados 306 resumos nas cópias local e containerizada do banco, sem alterar o total de 1.308 projetos; a verificação encontrou zero marcadores `_x000D_` restantes. Uma cópia de segurança local foi mantida fora do repositório para rollback.
