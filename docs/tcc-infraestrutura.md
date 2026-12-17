@@ -13,7 +13,7 @@ Preparar uma implantação reproduzível da aplicação com containers e Nginx c
 - Banco atual: SQLite. `database.py` usa `DATABASE_URL` quando definida; sem a variável, mantém `sqlite:///./proppi.db` para preservar a execução local.
 - O arquivo `proppi.db` é ignorado pelo Git (`*.db`) e não está versionado.
 - `requirements.txt` foi normalizado de UTF-16 LE para UTF-8 sem BOM antes de usá-lo no build da imagem.
-- O CORS do FastAPI ainda permite qualquer origem; agora que frontend e API passam pela mesma origem, revisar se o middleware é necessário e restringir/remover a política aberta.
+- O middleware CORS foi removido: frontend e API usam a mesma origem via Nginx, portanto a política de CORS não é necessária nesse fluxo. Se futuramente houver clientes em origens separadas, configurar explicitamente as origens autorizadas.
 - A rota `/health` verifica uma consulta simples ao banco; o health check da imagem foi validado e o Compose aguarda o backend ficar saudável antes de iniciar o Nginx.
 - O navegador recebe Tailwind CSS compilado, Chart.js e o plugin de rótulos do próprio Nginx, sem depender de CDNs públicos. O estágio de build do frontend ainda precisa acessar o registry npm para baixar as dependências fixadas; a execução da aplicação não precisa dessa conexão externa.
 
@@ -99,3 +99,7 @@ O botão textual de tema foi substituído por um controle com os SVGs locais de 
 ### 2026-12-16 — Normalização dos resumos importados
 
 O importador agora decodifica escapes de caracteres do Excel, normaliza retornos de carro como quebras de linha e limita sequências excessivas de linhas vazias. O modal preserva essas quebras para leitura. Foram normalizados 306 resumos nas cópias local e containerizada do banco, sem alterar o total de 1.308 projetos; a verificação encontrou zero marcadores `_x000D_` restantes. Uma cópia de segurança local foi mantida fora do repositório para rollback.
+
+### 2026-12-17 — Remoção da política CORS permissiva
+
+Removidos o `CORSMiddleware` configurado para qualquer origem e o cabeçalho `Access-Control-Allow-Origin: *` do handler de erros. O frontend e a API são acessados pela mesma origem através do Nginx no Compose; por isso, o navegador não precisa de permissões CORS para o fluxo atual. Se novos clientes precisarem acessar a API de outras origens, configurar somente as origens, métodos e cabeçalhos requeridos. Essa alteração não substitui autenticação nem controle de acesso.

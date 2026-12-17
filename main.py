@@ -3,7 +3,6 @@ from sqlalchemy.orm import Session
 from sqlalchemy import func, event, or_, text
 from typing import List, Literal, Optional
 from pydantic import BaseModel
-from fastapi.middleware.cors import CORSMiddleware
 import models
 from database import engine, get_db
 import unicodedata
@@ -32,13 +31,6 @@ app = FastAPI(
     description="Sistema de Gestão e Business Intelligence da Pró-Reitoria de Pesquisa, Pós-graduação e Inovação",
     version="1.0.0"
 )
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],  # Permite qualquer origem por enquanto
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
 
 @app.exception_handler(Exception)
 async def erro_generico(request, exc):
@@ -46,7 +38,6 @@ async def erro_generico(request, exc):
     return JSONResponse(
         status_code=500,
         content={"detail": str(exc)},
-        headers={"Access-Control-Allow-Origin": "*"},
     )
 
 # # 2. Definição do Esquema (Pydantic) para validação dos dados de entrada
