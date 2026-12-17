@@ -1,5 +1,7 @@
 __pycache__/
 *.pyc
 *.db
+*.db-*
+*.db-journal
 node_modules/
 tailwind.generated.css

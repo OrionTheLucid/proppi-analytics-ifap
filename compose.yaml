@@ -8,7 +8,11 @@ services:
     expose:
       - "8000"
     volumes:
-      - proppi_data:/data
+      - type: bind
+        source: ./proppi.db
+        target: /data/proppi.db
+        bind:
+          create_host_path: false
     networks:
       - backend
     restart: unless-stopped
@@ -26,9 +30,6 @@ services:
       - frontend
       - backend
     restart: unless-stopped
-
-volumes:
-  proppi_data:
 
 networks:
   frontend:
