@@ -28,7 +28,7 @@ Preparar uma implantação reproduzível da aplicação com containers e Nginx c
 | 2026-12-16 | Publicar Nginx somente em `127.0.0.1:8080`; manter FastAPI sem porta no host e em rede interna com o proxy. | Aplicado no Compose local; a exposição institucional depende dos requisitos da TI. |
 | 2026-12-16 | Remover CDNs públicos do navegador e servir localmente o CSS compilado e as bibliotecas de gráficos. | Aplicado com versões npm fixadas e lockfile; o build depende do registry npm, mas o navegador não faz requisições externas para esses assets. |
 
-## Arquitetura inicial a validar
+## Arquitetura inicial
 
 - Docker Compose orquestra o frontend/proxy Nginx e o serviço FastAPI.
 - Nginx serve os arquivos estáticos e encaminha as rotas `/api/` para o serviço FastAPI.
@@ -66,7 +66,7 @@ Esta arquitetura é uma proposta para o protótipo; rever persistência, banco d
 - Consultar logs: `docker compose logs -f`
 - Parar sem apagar os dados: `docker compose down`
 
-A interface local fica em `http://127.0.0.1:8080`. O volume `proppi_data` é preservado por `docker compose down`; `docker compose down --volumes` apaga o banco persistente e deve ser usado somente quando se deseja remover os dados locais.
+A interface local fica em `http://127.0.0.1:8080`. Antes de iniciar o Compose, coloque `proppi.db` na raiz do repositório. O arquivo é montado diretamente pelo serviço da API, mas permanece ignorado pelo Git. `docker compose down` para os serviços sem apagar o arquivo local do banco.
 
 ## Critérios mínimos de validação
 
@@ -103,3 +103,21 @@ O importador agora decodifica escapes de caracteres do Excel, normaliza retornos
 ### 2026-12-17 — Remoção da política CORS permissiva
 
 Removidos o `CORSMiddleware` configurado para qualquer origem e o cabeçalho `Access-Control-Allow-Origin: *` do handler de erros. O frontend e a API são acessados pela mesma origem através do Nginx no Compose; por isso, o navegador não precisa de permissões CORS para o fluxo atual. Se novos clientes precisarem acessar a API de outras origens, configurar somente as origens, métodos e cabeçalhos requeridos. Essa alteração não substitui autenticação nem controle de acesso.
+
+### 2026-12-17 — Metadados históricos e mensagens de erro
+
+A base de teste foi consultada sem expor conteúdo dos projetos: há 1.308 registros e nenhuma linha na tabela `metadados_importacao`. Como a data e o tamanho da carga histórica não podem ser inferidos, não foram fabricados nem gravados valores retroativos. A interface agora informa que esses metadados não estão registrados e mantém separado o total atual de projetos; importações futuras continuam registrando data UTC e quantidade no mesmo commit da carga.
+
+O handler global de exceções deixou de retornar a mensagem técnica da exceção ao cliente. Ele registra o traceback no log do backend e responde HTTP 500 com uma mensagem genérica. A validação direta confirmou que a resposta não contém o texto da exceção; o erro real não foi deliberadamente provocado em uma execução integrada.
+
+Também foi acordado manter, na versão 1 de testes, os projetos sem grupo de pesquisa exatamente como aparecem no CSV não tratado do SUAP, sem inferir valores. A primeira versão será um visor sem autenticação/autorização; essa decisão é limitada ao ambiente de testes e deverá ser reavaliada antes de qualquer exposição institucional ou em rede.
+
+### 2026-12-17 — Testes automatizados básicos da API
+
+Adicionada uma suíte com pytest e TestClient para verificar health check, filtros/paginação, qualidade dos dados, exportação CSV, detalhes/404 e resposta genérica de erros. Os casos usam somente três projetos sintéticos em um SQLite temporário configurado antes da importação da aplicação; o `proppi.db` local não é usado pelos testes. Resultado: 6 testes passaram. Permaneceu um aviso de depreciação da API `declarative_base()` já usada em `database.py`; não foi alterada nesta etapa. Os testes de navegador e a execução contínua no GitHub Actions não fazem parte deste primeiro conjunto.
+
+### 2026-12-17 — Banco local separado do código versionado
+
+O Compose passou a montar o arquivo `proppi.db` da raiz do projeto em `/data/proppi.db`, em vez de usar um volume nomeado. Isso permite que outro computador obtenha o código pelo GitHub e receba o banco separadamente, sem incluir os dados no repositório. O bind mount usa `create_host_path: false`, então a inicialização falha claramente se o arquivo estiver ausente, em vez de criar um diretório ou aparentar sucesso com uma base vazia.
+
+Antes da troca, verifiquei somente integridade e agregados: o arquivo local e o banco do volume Docker tinham integridade SQLite `ok`, 1.308 projetos e fingerprints idênticos dos registros. Portanto, a configuração pôde mudar sem substituir a base corrente. O antigo volume `proppi_data` foi deixado intacto e não é mais usado pelo Compose. `.gitignore` agora cobre também os arquivos auxiliares `-wal`, `-shm` e `-journal`. No outro computador, copie o `.db` para a raiz e então inicie com `docker compose up --build -d`; não o transfira pelo GitHub.

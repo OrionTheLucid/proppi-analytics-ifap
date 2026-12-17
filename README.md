@@ -1,6 +1,19 @@
 # proppi-analytics-ifap
 Criação de sistema WEB para monitoramento de dados em dashboards.
 
+## Banco de dados local
+
+O código não inclui nem envia o banco SQLite ao GitHub. O Compose espera encontrar `proppi.db` na raiz do repositório e o monta em `/data/proppi.db` no container da API. O `.gitignore` exclui o banco e seus arquivos auxiliares do SQLite; não use `git add -f` para adicioná-los.
+
+Para executar em outro computador:
+
+1. Obtenha o código pelo GitHub.
+2. Copie o arquivo `proppi.db` separadamente para a raiz do repositório, ao lado deste README. Transfira-o por um meio apropriado para os dados contidos nele. Se desejar verificar a cópia, compare `Get-FileHash .\proppi.db -Algorithm SHA256` nos dois computadores.
+3. Na raiz do projeto, execute `docker compose up --build -d`.
+4. Verifique `docker compose ps` e abra `http://127.0.0.1:8080`. Confirme que o total de projetos esperado aparece no painel.
+
+O Compose falha se `proppi.db` não existir; assim, a API não cria silenciosamente um banco vazio por engano. A configuração atual usa diretamente o arquivo local, que também é o padrão de `database.py` e do importador quando executados no host. Antes de substituir o arquivo de um ambiente já em execução, pare os serviços para evitar trocar um banco que está aberto. O arquivo não deve ser enviado ao GitHub.
+
 ## Listagem de projetos
 
 O endpoint `GET /api/projetos` aceita os filtros existentes e os parâmetros:
@@ -24,7 +37,19 @@ O endpoint `GET /api/projetos/exportar` aceita os filtros da listagem e os parâ
 
 O endpoint `GET /api/projetos/qualidade` informa a última importação bem-sucedida, a quantidade importada, o total atual e uma contagem informativa de campos sem preenchimento. São contabilizados valores nulos, vazios ou `-` nos campos textuais e valores nulos ou `0` no ano do edital. Essas contagens não classificam automaticamente os registros como inválidos.
 
-O importador atualiza a data e a quantidade somente junto com a substituição bem-sucedida dos projetos. Planilhas vazias ou com menos de 11 colunas são rejeitadas antes da alteração da base. A data das bases importadas antes desse recurso não pode ser inferida e aparecerá como não registrada até a próxima importação bem-sucedida.
+O importador atualiza a data e a quantidade somente junto com a substituição bem-sucedida dos projetos. Planilhas vazias ou com menos de 11 colunas são rejeitadas antes da alteração da base. Para bases carregadas antes do registro desses metadados, a data e a quantidade da importação anterior não podem ser inferidas; a interface informa essa indisponibilidade e apresenta separadamente o total atual de projetos. Ambos os metadados serão registrados na próxima importação bem-sucedida.
+
+## Testes automatizados
+
+Instale as dependências de desenvolvimento e execute a suíte:
+
+```powershell
+# Com o ambiente virtual do projeto ativado
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+Os testes da API usam uma base SQLite temporária com dados sintéticos; não leem nem modificam `proppi.db`. As dependências de teste ficam em `requirements-dev.txt` e não são instaladas na imagem de produção.
 
 ## Comparação de anos e campi
 
