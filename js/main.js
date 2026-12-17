@@ -14,17 +14,20 @@ async function carregarResumoQualidade() {
     try {
         const dados = await buscarQualidadeDados();
         if (atualizacao) {
+            let textoData;
             if (dados.ultima_atualizacao) {
                 const data = new Date(dados.ultima_atualizacao);
-                atualizacao.innerText = Number.isNaN(data.getTime())
+                textoData = Number.isNaN(data.getTime())
                     ? 'Última atualização registrada em formato inválido.'
                     : `Última importação bem-sucedida: ${data.toLocaleString('pt-BR')}`;
-                if (dados.registros_importados != null) {
-                    atualizacao.innerText += ` (${Number(dados.registros_importados).toLocaleString('pt-BR')} registros)`;
-                }
             } else {
-                atualizacao.innerText = 'Última importação ainda não registrada; será informada após uma importação bem-sucedida.';
+                textoData = 'Data da última importação não registrada.';
             }
+
+            const textoRegistros = dados.registros_importados != null
+                ? `${Number(dados.registros_importados).toLocaleString('pt-BR')} registros na última importação.`
+                : 'A quantidade de registros da última importação não está registrada.';
+            atualizacao.innerText = `${textoData} ${textoRegistros}`;
         }
         if (total) {
             total.innerText = `${Number(dados.total_registros || 0).toLocaleString('pt-BR')} projetos na base atual`;

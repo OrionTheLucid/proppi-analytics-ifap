@@ -9,6 +9,9 @@ import unicodedata
 from fastapi.responses import JSONResponse, Response
 import csv
 import io
+import logging
+
+logger = logging.getLogger(__name__)
 
 # Função Python para remover acentos e converter para minúsculas
 def normalizar_texto(texto: str) -> str:
@@ -34,10 +37,14 @@ app = FastAPI(
 
 @app.exception_handler(Exception)
 async def erro_generico(request, exc):
-    print(f"Erro em {request.url}: {exc!r}")
+    logger.exception(
+        "Unhandled exception while handling %s %s",
+        request.method,
+        request.url.path,
+    )
     return JSONResponse(
         status_code=500,
-        content={"detail": str(exc)},
+        content={"detail": "Erro interno do servidor."},
     )
 
 # # 2. Definição do Esquema (Pydantic) para validação dos dados de entrada
